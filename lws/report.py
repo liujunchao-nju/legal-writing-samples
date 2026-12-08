@@ -129,6 +129,13 @@ def render_check(result: dict, party: str | None = None) -> str:
         lines.append(f"- {element['label']}（命中：{'、'.join(element['matched'])}）")
     lines.append("")
 
+    if result.get("unknown_laws"):
+        lines.append("## 未登记法条提醒（请核验现行条号）")
+        lines.append("")
+        for item in result["unknown_laws"]:
+            lines.append(f"- {item}")
+        lines.append("")
+
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -174,6 +181,11 @@ def format_check(result: dict) -> str:
         lines.append(f"未出现的可选要素（{len(result['missing_optional'])} 项）：")
         for element in result["missing_optional"]:
             lines.append(f"  - {element['label']}")
+    if result.get("unknown_laws"):
+        lines.append("")
+        lines.append(f"未登记法条提醒（{len(result['unknown_laws'])} 处，请核对现行有效条号）：")
+        for item in result["unknown_laws"]:
+            lines.append(f"  - {item}")
     return "\n".join(lines)
 
 

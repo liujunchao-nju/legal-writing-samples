@@ -10,7 +10,10 @@ import pathlib
 
 import yaml
 
-from .laws import DOCUMENTS_DIR, load_laws, verify_references
+from .laws import DOCUMENTS_DIR, cited_law_articles, load_laws, unknown_law_articles, verify_references
+
+_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+_DOC_CACHE: dict[tuple[str, int], dict] = {}
 
 REQUIRED_TOP = ("type", "label")
 REQUIRED_ELEMENT = ("id", "label")
@@ -21,10 +24,17 @@ class DocumentError(ValueError):
 
 
 def _read(path: pathlib.Path) -> dict:
-    with path.open(encoding="utf-8") as fh:
-        doc = yaml.safe_load(fh)
+    resolved = path.resolve()
+    mtime = resolved.stat().st_mtime_ns
+    key = (str(resolved), mtime)
+    cached = _DOC_CACHE.get(key)
+    if cached is not None:
+        return cached
+    with resolved.open(encoding="utf-8") as fh:
+        doc = yaml.load(fh, Loader=_YAML_LOADER)
     if not isinstance(doc, dict):
         raise DocumentError(f"{path.name} 内容必须是映射")
+    _DOC_CACHE[key] = doc
     return doc
 
 
@@ -135,6 +145,9 @@ def check_document(doc_type: str, text: str, party: str | None = None) -> dict:
     notes = doc.get("party_notes") or {}
     party_note = notes.get(party) if party else None
 
+    cited = sorted(f"《{law}》第{num}条" for law, num in cited_law_articles(text))
+    unverified_laws = unknown_law_articles(text)
+
     return {
         "type": doc["type"],
         "label": doc["label"],
@@ -146,4 +159,6 @@ def check_document(doc_type: str, text: str, party: str | None = None) -> dict:
         "missing_optional": missing_optional,
         "coverage": coverage,
         "complete": not missing_required,
+        "cited_laws": cited,
+        "unknown_laws": unverified_laws,
     }

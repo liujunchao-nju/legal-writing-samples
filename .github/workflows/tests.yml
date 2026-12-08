@@ -37,3 +37,6 @@ jobs:
           python -m lws laws --key 民事诉讼法第172条
           python -m lws check --sample 01
           python -m lws check --sample 06
+          python -m lws draft --type complaint --schema > /tmp/vars.json
+          python -m lws draft --type complaint --vars /tmp/vars.json --format docx --out /tmp/draft.docx
+          python -m lws check --type complaint --file /tmp/draft.docx || true

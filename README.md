@@ -48,10 +48,17 @@ lws check  --type complaint --party 被告 --file 答辩状.md
 lws outline --type counterclaim --party 反诉人 --format html --out 大纲.html
 lws check  --type complaint --file 草稿.md --format html --out 校验报告.html
 
-# 校验一份文书的要素是否齐备
-lws check --type complaint --file 我的起诉状.md
+# 校验一份文书的要素与正文法条引用是否齐备（支持 .md / .txt / .docx）
+lws check --type complaint --file 我的起诉状.docx
 lws check --sample 01          # 也可以校验范文自身
 lws check --type complaint --file 我的起诉状.md --markdown --out 校验报告.md
+
+# 结构化文书装配（导出变量模板 -> 填充生成 Markdown 或标准 A4 法院排版 .docx）
+lws draft --type complaint --schema --out complaint_vars.json
+lws draft --type complaint --vars complaint_vars.json --format docx --out 民事起诉状.docx
+
+# 启动零依赖 MCP Server（供 Claude Desktop / Cursor / Codex 直接调用）
+lws mcp
 
 # 查看法条库，或某一条的原文
 lws laws
@@ -73,6 +80,19 @@ result = check_document("complaint", open("起诉状.md", encoding="utf-8").read
 print(result["missing_required"])                      # 缺失的必备要素
 print(load_laws()["民事诉讼法第172条"]["text"])         # 取回条文原文
 print([s["reference"]["case_id"] for s in list_samples()])
+```
+
+### MCP Server 接入（Claude Desktop / Cursor / Windsurf / Codex）
+
+```json
+{
+  "mcpServers": {
+    "legal-writing-samples": {
+      "command": "lws",
+      "args": ["mcp"]
+    }
+  }
+}
 ```
 
 ## 支持的文书类型
@@ -175,7 +195,7 @@ python -m pytest -q
 
 ## 免责声明
 
-本仓库提供范文、要素清单与校验工具，不构成法律意见。范文是基于公开案例的改写示例，当事人、金额与情节均按脱敏与教学目的处理，不得直接套用于具体案件。文书格式与管辖要求可能因地区与审级而异，正式文书请以受诉机关的要求为准，涉及重大利益的案件应咨询执业律师。
+详见根目录 [DISCLAIMER.md](DISCLAIMER.md)。本仓库提供范文、要素清单与校验工具，不构成法律意见。范文是基于公开案例的改写示例，当事人、金额与情节均按脱敏与教学目的处理，不得直接套用于具体案件。文书格式与管辖要求可能因地区与审级而异，正式文书请以受诉机关的要求为准，涉及重大利益的案件应咨询执业律师。
 
 ## 许可
 

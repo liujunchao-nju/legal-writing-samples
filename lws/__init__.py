@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+from .assembler import assemble_document, assemble_to_docx, draft_schema
+from .docio import DocxError, extract_docx_text, write_court_docx
 from .documents import (
     check_document,
     list_documents,
@@ -29,16 +31,22 @@ from .laws import (
     look_up,
     meta,
     unknown_articles,
+    unknown_law_articles,
     verify_references,
 )
 from .report import format_check, render_check, render_outline, render_sample
 from .samples import list_by_type, list_samples, load_sample
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
 __all__ = [
+    "DocxError",
+    "assemble_document",
+    "assemble_to_docx",
     "check_document",
     "cn_to_int",
+    "draft_schema",
+    "extract_docx_text",
     "format_check",
     "format_law",
     "int_to_cn",
@@ -55,7 +63,9 @@ __all__ = [
     "render_outline",
     "render_sample",
     "unknown_articles",
+    "unknown_law_articles",
     "validate_all",
     "verify_references",
+    "write_court_docx",
     "__version__",
 ]

@@ -12,11 +12,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
+from .assembler import assemble_document, assemble_to_docx, draft_schema
+from .docio import extract_docx_text
 from .documents import check_document, list_documents, load_document
 from .documents import validate_all as validate_documents
 from .laws import load_laws, meta
+from .mcp_server import serve_stdio
 from .report import (
     format_check,
     render_check,
@@ -100,8 +104,11 @@ def _cmd_check(args) -> int:
         doc_type = doc_type or sample["type"]
         text = sample["_body"]
     elif args.file:
-        with open(args.file, encoding="utf-8") as fh:
-            text = fh.read()
+        if str(args.file).lower().endswith(".docx"):
+            text = extract_docx_text(args.file)
+        else:
+            with open(args.file, encoding="utf-8") as fh:
+                text = fh.read()
     else:
         print("请用 --file 指定待校验文书，或用 --sample 校验范文", file=sys.stderr)
         return 2
@@ -161,6 +168,44 @@ def _cmd_verify(args) -> int:
     return 0
 
 
+def _cmd_draft(args) -> int:
+    if args.schema:
+        text = json.dumps(draft_schema(args.type), ensure_ascii=False, indent=2) + "\n"
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            print(f"已写入变量模板 {args.out}")
+        else:
+            sys.stdout.write(text)
+        return 0
+
+    variables = {}
+    if args.vars:
+        with open(args.vars, encoding="utf-8") as fh:
+            variables = json.load(fh)
+
+    if args.format == "docx":
+        if not args.out:
+            print("错误：--format docx 必须通过 --out 指定输出路径", file=sys.stderr)
+            return 2
+        res = assemble_to_docx(args.type, variables, args.out, party=args.party)
+        print(f"已生成法院规范排版 Word 文书：{res['out_path']}（要素齐备率 {res['check']['coverage']}%）")
+        return 0
+
+    res = assemble_document(args.type, variables, party=args.party)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(res["markdown"])
+        print(f"已写入 {args.out}（要素齐备率 {res['check']['coverage']}%）")
+    else:
+        sys.stdout.write(res["markdown"])
+    return 0
+
+
+def _cmd_mcp(args) -> int:
+    return serve_stdio()
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="lws",
@@ -182,9 +227,9 @@ def main(argv=None) -> int:
     outline.add_argument("--out", help="输出文件；缺省打印到终端")
     outline.set_defaults(func=_cmd_outline)
 
-    check = sub.add_parser("check", help="校验文书要素是否齐备")
+    check = sub.add_parser("check", help="校验文书要素与法条引用（支持 .md / .txt / .docx）")
     check.add_argument("--type", help="文书类型；配合 --sample 时可省略")
-    check.add_argument("--file", help="待校验的文书文本")
+    check.add_argument("--file", help="待校验的文书文件（.md / .txt / .docx）")
     check.add_argument("--sample", help="校验某篇范文自身")
     check.add_argument("--party", help="立场视角，如 原告 / 被告 / 上诉人 / 被申请人 / 辩护人")
     check.add_argument("--format", choices=["md", "html"], default="md", help="输出格式（html 为单文件离线网页）")
@@ -192,11 +237,21 @@ def main(argv=None) -> int:
     check.add_argument("--out", help="配合 --format/--markdown 写入文件")
     check.set_defaults(func=_cmd_check)
 
+    draft = sub.add_parser("draft", help="根据结构化变量自动装配规范法律文书（Markdown 或法院样式 .docx）")
+    draft.add_argument("--type", required=True, help="文书类型，如 complaint / defense / appeal")
+    draft.add_argument("--vars", help="结构化变量 JSON 文件路径")
+    draft.add_argument("--schema", action="store_true", help="导出该文书类型的变量填充模板 JSON")
+    draft.add_argument("--party", help="可选立场视角")
+    draft.add_argument("--format", choices=["md", "docx"], default="md", help="输出格式（md 或法院规范 A4 docx）")
+    draft.add_argument("--out", help="输出文件路径")
+    draft.set_defaults(func=_cmd_draft)
+
     laws = sub.add_parser("laws", help="查看经核验的法条库")
     laws.add_argument("--key", help="查看某一条的原文")
     laws.set_defaults(func=_cmd_laws)
 
     sub.add_parser("verify", help="校验数据文件结构与条号引用").set_defaults(func=_cmd_verify)
+    sub.add_parser("mcp", help="启动零依赖 MCP Server（JSON-RPC 2.0 over stdio）").set_defaults(func=_cmd_mcp)
 
     args = parser.parse_args(argv)
     return args.func(args)

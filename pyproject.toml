@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "legal-writing-samples"
-version = "0.2.0"
+version = "0.3.0"
 description = "中文法律文书范文库：十五类文书要素模型、写作大纲、立场维度与法条条号校验"
 readme = "README.md"
 requires-python = ">=3.9"

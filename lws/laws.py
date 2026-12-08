@@ -15,6 +15,9 @@ import re
 
 import yaml
 
+_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+_LAWS_CACHE: dict[tuple[str, int], tuple[dict, dict]] = {}
+
 DATA_DIR = pathlib.Path(__file__).parent / "data"
 LAWS_FILE = DATA_DIR / "laws.yaml"
 DOCUMENTS_DIR = DATA_DIR / "documents"
@@ -75,10 +78,15 @@ def int_to_cn(value: int) -> str:
     raise ValueError(f"暂不支持四位以上: {value}")
 
 
-def load_laws() -> dict:
-    """读取法条库，返回 {key: 记录}。"""
-    with LAWS_FILE.open(encoding="utf-8") as fh:
-        doc = yaml.safe_load(fh)
+def _load_laws_raw() -> tuple[dict, dict]:
+    resolved = LAWS_FILE.resolve()
+    mtime = resolved.stat().st_mtime_ns
+    key = (str(resolved), mtime)
+    cached = _LAWS_CACHE.get(key)
+    if cached is not None:
+        return cached
+    with resolved.open(encoding="utf-8") as fh:
+        doc = yaml.load(fh, Loader=_YAML_LOADER)
     if not isinstance(doc, dict) or "laws" not in doc:
         raise LawError(f"{LAWS_FILE.name} 结构不合法：缺少 laws 字段")
     index: dict[str, dict] = {}
@@ -86,24 +94,31 @@ def load_laws() -> dict:
         for field in ("key", "law", "article", "title", "text"):
             if not record.get(field):
                 raise LawError(f"{LAWS_FILE.name} 中有一条记录缺少 {field}: {record}")
-        key = record["key"]
-        if key in index:
-            raise LawError(f"{LAWS_FILE.name} 中存在重复 key: {key}")
-        index[key] = record
+        k = record["key"]
+        if k in index:
+            raise LawError(f"{LAWS_FILE.name} 中存在重复 key: {k}")
+        index[k] = record
     if not index:
         raise LawError(f"{LAWS_FILE.name} 中没有任何法条")
+    info = {
+        "verified_on": doc.get("verified_on", ""),
+        "verified_by": doc.get("verified_by", ""),
+        "count": len(doc.get("laws", [])),
+    }
+    _LAWS_CACHE[key] = (index, info)
+    return index, info
+
+
+def load_laws() -> dict:
+    """读取法条库，返回 {key: 记录}。"""
+    index, _ = _load_laws_raw()
     return index
 
 
 def meta() -> dict:
     """返回法条库的元信息。"""
-    with LAWS_FILE.open(encoding="utf-8") as fh:
-        doc = yaml.safe_load(fh)
-    return {
-        "verified_on": doc.get("verified_on", ""),
-        "verified_by": doc.get("verified_by", ""),
-        "count": len(doc.get("laws", [])),
-    }
+    _, info = _load_laws_raw()
+    return dict(info)
 
 
 def look_up(key: str, index: dict | None = None) -> dict:
@@ -195,6 +210,17 @@ def cited_law_articles(text: str) -> set[tuple[str, int]]:
 def cited_articles(text: str) -> set[int]:
     """从文本中提取紧跟法律名称之后的条号，支持并列写法（如「第一百二十二条、第一百二十四条」）。"""
     return {num for _, num in cited_law_articles(text)}
+
+
+def unknown_law_articles(text: str, index: dict | None = None) -> list[str]:
+    """返回文本中引用但未在法条库对应法律名下登记过的「《法律》第X条」列表。"""
+    known_pairs = known_law_articles(index)
+    missing = sorted(
+        f"《{law_name}》第{num}条"
+        for law_name, num in cited_law_articles(text)
+        if (law_name, num) not in known_pairs
+    )
+    return missing
 
 
 def unknown_articles(text: str, index: dict | None = None) -> list[int]:
