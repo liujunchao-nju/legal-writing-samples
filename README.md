@@ -2,8 +2,11 @@
 
 [![tests](https://github.com/liujunchao-nju/legal-writing-samples/actions/workflows/tests.yml/badge.svg)](https://github.com/liujunchao-nju/legal-writing-samples/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-在线文书装配与校验台-1e40af.svg)](https://liujunchao-nju.github.io/legal-writing-samples/)
 
 中文法律文书范文库：十五类常见文书的要素模型与写作大纲，十五篇基于公开案例（或脱敏示例）改写的范文（逐篇标注参照案号或来源），一个把条号引用纳入自动校验的检查工具，以及立场维度与离线 HTML 产物。同时提供可直接克隆安装的 Agent Skill 形态，降低使用门槛。
+
+> 免安装在线体验：[中文法律文书在线装配、范文库与条号校验台（GitHub Pages，零数据上传）](https://liujunchao-nju.github.io/legal-writing-samples/)
 
 ## 为什么做这个
 
