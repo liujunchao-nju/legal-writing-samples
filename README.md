@@ -1,6 +1,7 @@
 # legal-writing-samples
 
 [![tests](https://github.com/liujunchao-nju/legal-writing-samples/actions/workflows/tests.yml/badge.svg)](https://github.com/liujunchao-nju/legal-writing-samples/actions/workflows/tests.yml)
+[![PyPI version](https://img.shields.io/pypi/v/legal-writing-samples.svg)](https://pypi.org/project/legal-writing-samples/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-在线文书装配与校验台-1e40af.svg)](https://liujunchao-nju.github.io/legal-writing-samples/)
 
@@ -23,10 +24,10 @@
 ## 安装
 
 ```bash
-pip install -e .
+pip install legal-writing-samples
 ```
 
-只依赖 `PyYAML`。Python 3.9 及以上。
+从源码开发安装：`pip install -e .`。只依赖 `PyYAML`，Python 3.9 及以上（CI 覆盖 3.10–3.13）。
 
 ## 用法
 
