@@ -35,6 +35,13 @@ def draft_schema(doc_type: str) -> dict[str, Any]:
     return fields
 
 
+def _unfinished(value: object) -> bool:
+    if isinstance(value, list):
+        return not value or any(_unfinished(entry) for entry in value)
+    text = "" if value is None else str(value).strip()
+    return not text or "【待补充" in text or (text.startswith("【") and text.endswith("】"))
+
+
 def assemble_document(
     doc_type: str,
     variables: dict[str, Any],
@@ -51,10 +58,17 @@ def assemble_document(
     date_str = str(variables.get("date") or datetime.date.today().strftime("%Y年%m月%d日")).strip()
 
     lines: list[str] = [f"# {title}", ""]
+    unfilled = [
+        label for label, value in (
+            ("标题", title), ("受文主体", recipient), ("署名", signer), ("日期", date_str)
+        ) if _unfinished(value)
+    ]
 
     for elem in doc["elements"]:
         eid = elem["id"]
         val = elem_values.get(eid) if eid in elem_values else variables.get(eid)
+        if _unfinished(val) and (elem.get("required") or str(val or "").strip()):
+            unfilled.append(elem["label"])
         if val is None or str(val).strip() == "":
             if not elem.get("required"):
                 continue
@@ -96,6 +110,7 @@ def assemble_document(
         "label": doc["label"],
         "title": title,
         "markdown": markdown,
+        "unfilled": unfilled,
         "check": audit,
     }
 

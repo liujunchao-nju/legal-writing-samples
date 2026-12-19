@@ -1,5 +1,12 @@
 # legal-writing-samples
 
+**标题齐了，事实可能还没填。** [试用文书装配台](https://liujunchao-nju.github.io/legal-writing-samples/)，点击缺项回到输入框。切换文种时草稿互相独立。用虚构内容试填民事起诉状，下载 complaint.json，在主分支源码目录执行下方命令。
+
+    python -m lws draft --type complaint --vars complaint.json --strict --format docx --out draft.docx
+
+严格模式要求填写受文主体、署名和各必填项。请清除可选项里未替换的模板占位符。检查失败会在写文件前退出，适合批量装配前自检。关键词覆盖率和填项检查都无法判断事实或法律结论是否正确。
+
+
 [![tests](https://github.com/liujunchao-nju/legal-writing-samples/actions/workflows/tests.yml/badge.svg)](https://github.com/liujunchao-nju/legal-writing-samples/actions/workflows/tests.yml)
 [![PyPI version](https://img.shields.io/pypi/v/legal-writing-samples.svg)](https://pypi.org/project/legal-writing-samples/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -195,7 +202,7 @@ pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-测试覆盖法条库结构与中文条号解析、文书要素校验、范文来源标注与自检通过率、命令行接口。其中两条是质量闸门：`test_every_sample_passes_its_own_check` 要求每篇范文都能通过其所属类型的要素校验；`validate_all` 要求每处法条引用都能在法条库中找到。
+主分支 81 项测试覆盖法条库结构与中文条号解析、文书要素校验、范文来源标注与自检通过率、命令行接口。其中两条是质量闸门：`test_every_sample_passes_its_own_check` 要求每篇范文都能通过其所属类型的要素校验；`validate_all` 要求每处法条引用都能在法条库中找到。
 
 ## 免责声明
 

@@ -73,6 +73,27 @@ textarea {{ min-height:240px; resize:vertical; }}
 pre {{ white-space:pre-wrap; background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:14px; font-size:13px; font-family:inherit; }}
 footer {{ text-align:center; color:var(--muted); font-size:12px; padding:24px 16px; }}
 @media (max-width:780px) {{ .grid {{ grid-template-columns:1fr; }} }}
+main, .grid > *, .card, .panel, .wrap {{ min-width:0; }}
+.card {{ overflow-wrap:anywhere; }}
+button:focus-visible,a:focus-visible {{ outline:3px solid #b88630; outline-offset:3px; }}
+.btn:disabled {{ opacity:.55; cursor:not-allowed; }}
+.actions {{ display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; align-items:center; }}
+.review-note {{ background:#f4f6f3; border-left:3px solid var(--brand); padding:12px 14px; margin:12px 0; line-height:1.7; font-size:14px; }}
+.review-note p {{ margin:4px 0; }}
+.review-note button, .jump {{ font:inherit; color:var(--brand); border:0; background:none; cursor:pointer; text-decoration:underline; text-underline-offset:3px; padding:4px; }}
+details > summary {{ cursor:pointer; color:var(--brand); font-weight:600; }}
+.card mark {{ background:#ffe7a3; color:#302317; }}
+.grid select, .grid input {{ max-width:100%; }}
+@media(max-width:600px) {{
+  .grid {{ display:block; }}
+  .card {{ padding:14px; }}
+  h1 {{ font-size:23px; }}
+  .tabs {{ gap:5px; }}
+  .tab {{ padding:9px; font-size:13px; }}
+  .wrap {{ padding-inline:12px; }}
+  .card pre {{ white-space:pre-wrap; overflow-wrap:anywhere; }}
+  .card textarea {{ font-size:16px; }}
+}}
 </style>
 </head>
 <body>
@@ -80,11 +101,12 @@ footer {{ text-align:center; color:var(--muted); font-size:12px; padding:24px 16
   <div class="wrap">
     <div style="font-size:12px;opacity:.85;font-weight:700;">legal-writing-samples v{__version__} · 15 类法律文书 · 47 条现行法条白名单</div>
     <h1>中文法律文书在线装配、范文库与条号校验台</h1>
-    <p class="lead">纯本地浏览器离线运行，零数据上传。支持 15 类常见诉讼与非诉文书要素校验、2023 修正民诉法旧条号自动排查、结构化文书在线装配，以及 15 篇公开案例改写/脱敏范文对照阅读。完整 Python 包还支持一键导出标准 A4 法院排版 `.docx` 与 MCP Server。</p>
+    <p class="lead">选择文书类型，逐项填写并定位空缺。可以导出本地草稿、送入要素校验，或使用 Python 工具装配 Word 文档。</p>
   </div>
 </header>
 
 <main class="wrap">
+  <div style="font:14px/1.65 sans-serif;color:var(--muted)">本页在浏览器内处理，刷新后清空。请只使用虚构或脱敏内容。 <a style="color:var(--brand)" href="https://github.com/liujunchao-nju/legal-writing-samples">源码与使用说明</a></div>
   <div class="tabs">
     <button class="tab active" onclick="switchTab('check', this)">要素与法条联合校验</button>
     <button class="tab" onclick="switchTab('draft', this)">结构化文书装配器</button>
@@ -111,9 +133,9 @@ footer {{ text-align:center; color:var(--muted); font-size:12px; padding:24px 16
         <label>选择要装配的文书类型</label>
         <select id="draftType" onchange="renderDraftForm()"></select>
         <label>受诉法院 / 仲裁机构 / 收函方</label>
-        <input id="d_recipient" value="南京市栖霞区人民法院" oninput="updateDraft()">
+        <input id="d_recipient" placeholder="填写受文主体" oninput="updateDraft()">
         <label>具状人 / 申请人</label>
-        <input id="d_signer" value="甲公司" oninput="updateDraft()">
+        <input id="d_signer" placeholder="填写署名" oninput="updateDraft()">
         <div id="draftFields"></div>
       </div>
       <div class="card">
@@ -121,6 +143,12 @@ footer {{ text-align:center; color:var(--muted); font-size:12px; padding:24px 16
           <strong>实时装配文书预览</strong>
           <button class="btn primary" onclick="copyDraft(this)">复制全文</button>
         </div>
+        <div class="review-note" id="missing" role="status"></div>
+        <div class="actions">
+          <button id="toCheck" class="btn">送入要素校验</button>
+          <button id="saveVars" class="btn">保存 JSON 草稿</button>
+        </div>
+        <p class="muted">切换文种时分别暂存，刷新后清空。下载文件含所填内容，仅用脱敏示例。要素校验按关键词匹配，标题也可能命中。</p>
         <pre id="draftPreview"></pre>
       </div>
     </div>
@@ -140,6 +168,22 @@ footer {{ text-align:center; color:var(--muted); font-size:12px; padding:24px 16
 
 <script>
 const DATA = {data_json};
+const byId = id => document.getElementById(id);
+function make(tag, text, parent, cls = "") {{
+  const el = document.createElement(tag);
+  el.className = cls;
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}}
+function downloadText(name, content) {{
+  const url = URL.createObjectURL(new Blob([content], {{type:"text/plain;charset=utf-8"}}));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}}
 const KNOWN = new Set(DATA.knownPairs.map(([l, n]) => `${{l}}#${{n}}`));
 const CN_DIGITS = {{"零":0,"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9}};
 const CN_UNITS = {{"十":10,"百":100,"千":1000}};
@@ -189,41 +233,76 @@ function runCheck() {{
   const cov = reqTotal ? ((reqTotal - missing.length) / reqTotal * 100).toFixed(1) : "100.0";
   let html = `<div style="font-size:18px;font-weight:700;margin-bottom:10px;">必备要素齐备率：${{cov}}%（缺少 ${{missing.length}} 项）</div>`;
   if (unknown.length) {{
-    html += `<div style="background:var(--danger-bg);color:var(--danger);padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:13px;"><strong>未登记/疑似过时法条提醒：</strong>${{[...new Set(unknown)].join("、")}}</div>`;
+    html += `<div style="background:var(--danger-bg);color:var(--danger);padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:13px;"><strong>未登记/疑似过时法条提醒：</strong>${{[...new Set(unknown)].join("、").replace(/&/g,"&amp;").replace(/</g,"&lt;")}}</div>`;
   }}
   html += "<h4>缺失必备要素</h4>" + (missing.length ? missing.map(e => `<div style="margin:6px 0;"><span class="badge b-miss">缺失</span> <strong>${{e.label}}</strong><div class="muted">${{e.note || ""}}</div></div>`).join("") : '<p class="muted">全部必备要素均已命中。</p>');
   html += "<h4>已命中要素</h4>" + present.map(e => `<div style="margin:4px 0;"><span class="badge b-ok">命中</span> ${{e.label}}（关键词：<code>${{e.hit}}</code>）</div>`).join("");
   document.getElementById("chkResult").innerHTML = html;
 }}
 
+const drafts = new Map();
 function renderDraftForm() {{
   const doc = DATA.documents.find(d => d.type === document.getElementById("draftType").value) || DATA.documents[0];
   document.getElementById("draftFields").innerHTML = doc.elements.map(e =>
     `<label for="df_${{e.id}}">${{e.label}}${{e.required ? "（必填）" : "（可选）"}}</label><input id="df_${{e.id}}" placeholder="${{(e.note || "").slice(0,50)}}" oninput="updateDraft()">`
   ).join("");
+  const old = drafts.get(doc.type);
+  byId("d_recipient").value = old?.recipient || "";
+  byId("d_signer").value = old?.signer || "";
+  doc.elements.forEach(e => byId("df_" + e.id).value = old?.elements[e.id] || "");
   updateDraft();
 }}
 
 function updateDraft() {{
   const doc = DATA.documents.find(d => d.type === document.getElementById("draftType").value) || DATA.documents[0];
-  const lines = [`# ${{doc.label}}`, ""];
+  const today = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const draft = {{
+    type:doc.type, title:doc.label, elements:{{}},
+    recipient:byId("d_recipient").value, signer:byId("d_signer").value,
+    date:today.getFullYear() + "年" + pad(today.getMonth()+1) + "月" + pad(today.getDate()) + "日"
+  }};
+  const lines = ["# " + doc.label, ""];
+  const todo = [];
+  function inspect(key, name) {{
+    const value = byId(key).value.trim();
+    if (!value || value.includes("【待补充") || /^【.*】$/.test(value)) todo.push([key, name]);
+  }}
   doc.elements.forEach(e => {{
-    const el = document.getElementById("df_" + e.id);
-    const v = el ? el.value.trim() : "";
-    if (!v && !e.required) return;
-    lines.push(`## ${{e.label}}`, "", v || `【待补充：${{e.label}}】`, "");
+    const key = "df_" + e.id;
+    draft.elements[e.id] = byId(key).value;
+    const value = draft.elements[e.id].trim();
+    if (!value && !e.required) return;
+    inspect(key, e.label);
+    lines.push("## " + e.label, "", value || "【待补充：" + e.label + "】", "");
   }});
-  const rec = document.getElementById("d_recipient").value.trim();
-  const sig = document.getElementById("d_signer").value.trim();
-  if (rec) lines.push("此致", rec, "");
-  if (sig) lines.push(`具状人：${{sig}}`);
-  lines.push(`日期：${{new Date().toISOString().slice(0,10)}}`);
-  document.getElementById("draftPreview").textContent = lines.join("\\n");
+  inspect("d_recipient", "受文主体");
+  inspect("d_signer", "署名");
+  lines.push("此致", draft.recipient.trim() || "【待补充：受文主体】", "",
+    "具状人：" + (draft.signer.trim() || "【待补充：署名】"), "日期：" + draft.date);
+  drafts.set(doc.type, draft);
+  byId("draftPreview").textContent = lines.join("\\n");
+  const box = byId("missing");
+  box.textContent = todo.length ? "待补 " + todo.length + " 项，点击定位 " : "必填字段已填写，请核实事实、金额和引文。";
+  todo.forEach(([key, label]) => make("button", label, box, "btn").onclick = () => byId(key).focus());
+  byId("toCheck").disabled = Boolean(todo.length);
+  byId("toCheck").onclick = () => {{
+    byId("chkType").value = doc.type;
+    byId("chkText").value = byId("draftPreview").textContent;
+    switchTab("check", document.querySelector(".tab"));
+    runCheck();
+  }};
+  byId("saveVars").onclick = () => downloadText(doc.type + ".json", JSON.stringify(draft, null, 2));
 }}
 
-function copyDraft(btn) {{
-  navigator.clipboard?.writeText(document.getElementById("draftPreview").textContent);
-  btn.textContent = "已复制"; setTimeout(() => btn.textContent = "复制全文", 1200);
+async function copyDraft(btn) {{
+  try {{
+    await navigator.clipboard.writeText(byId("draftPreview").textContent);
+    btn.textContent = "已复制";
+  }} catch {{
+    btn.textContent = "请手动复制预览";
+  }}
+  setTimeout(() => btn.textContent = "复制全文", 1800);
 }}
 
 function renderSample() {{

@@ -184,6 +184,18 @@ def _cmd_draft(args) -> int:
         with open(args.vars, encoding="utf-8") as fh:
             variables = json.load(fh)
 
+    if not isinstance(variables, dict):
+        print("变量文件应为 JSON 对象", file=sys.stderr)
+        return 2
+    if variables.get("type") and variables["type"] != args.type:
+        print("变量文件与所选文书类型不一致", file=sys.stderr)
+        return 2
+    if args.strict:
+        missing = assemble_document(args.type, variables, party=args.party)["unfilled"]
+        if missing:
+            print("未写出，请补齐或清除占位符 " + "、".join(missing), file=sys.stderr)
+            return 1
+
     if args.format == "docx":
         if not args.out:
             print("错误：--format docx 必须通过 --out 指定输出路径", file=sys.stderr)
@@ -240,6 +252,7 @@ def main(argv=None) -> int:
     draft = sub.add_parser("draft", help="根据结构化变量自动装配规范法律文书（Markdown 或法院样式 .docx）")
     draft.add_argument("--type", required=True, help="文书类型，如 complaint / defense / appeal")
     draft.add_argument("--vars", help="结构化变量 JSON 文件路径")
+    draft.add_argument("--strict", action="store_true", help="受文主体、署名、必填要素空缺或仍有模板占位符时停止写入")
     draft.add_argument("--schema", action="store_true", help="导出该文书类型的变量填充模板 JSON")
     draft.add_argument("--party", help="可选立场视角")
     draft.add_argument("--format", choices=["md", "docx"], default="md", help="输出格式（md 或法院规范 A4 docx）")
