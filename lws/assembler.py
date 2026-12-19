@@ -17,6 +17,19 @@ from .laws import format_law, load_laws
 __all__ = ["draft_schema", "assemble_document", "assemble_to_docx"]
 
 
+def shared_fields(doc: dict) -> dict:
+    """Bind the recipient and signature to their existing section, where available."""
+    result = {"recipient": None, "signature": None, "role": "辩护人"}
+    for el in doc["elements"]:
+        key = el["id"]
+        if key in {"commission", "letter-to", "opinion-to", "court"} or key.endswith("-court"):
+            result["recipient"] = key
+        if key in {"signature", "letter-sign", "opinion-sign"} or key.endswith("-signature"):
+            result["signature"] = key
+            result["role"] = el["label"].split("签名")[0] if "签名" in el["label"] else "署名"
+    return result
+
+
 def draft_schema(doc_type: str) -> dict[str, Any]:
     """返回指定文书类型的变量填充模板（可直接保存为 JSON 填完后传给 `lws draft`）。"""
     doc = load_document(doc_type)
@@ -27,7 +40,12 @@ def draft_schema(doc_type: str) -> dict[str, Any]:
         "date": datetime.date.today().strftime("%Y年%m月%d日"),
     }
     elements_payload: dict[str, str] = {}
+    shared = shared_fields(doc)
     for elem in doc["elements"]:
+        if elem["id"] in (shared["recipient"], shared["signature"]):
+            if elem["id"] == "opinion-to":
+                fields["recipient"] = "【致送对象与事项】"
+            continue
         req = "必填" if elem.get("required") else "可选"
         hint = " ".join(str(elem.get("note") or elem.get("guidance") or "").split())
         elements_payload[elem["id"]] = f"【{elem['label']}（{req}）：{hint[:60]}】"
@@ -57,17 +75,29 @@ def assemble_document(
     signer = str(variables.get("signer") or "").strip()
     date_str = str(variables.get("date") or datetime.date.today().strftime("%Y年%m月%d日")).strip()
 
+    shared = shared_fields(doc)
+    def explicit(key):
+        name = shared[key]
+        return name and elem_values.get(name, variables.get(name))
+
     lines: list[str] = [f"# {title}", ""]
     unfilled = [
         label for label, value in (
-            ("标题", title), ("受文主体", recipient), ("署名", signer), ("日期", date_str)
+            ("标题", title), ("受文主体", explicit("recipient") or recipient),
+            ("署名", explicit("signature") or signer), ("日期", date_str)
         ) if _unfinished(value)
     ]
 
     for elem in doc["elements"]:
         eid = elem["id"]
         val = elem_values.get(eid) if eid in elem_values else variables.get(eid)
-        if _unfinished(val) and (elem.get("required") or str(val or "").strip()):
+        if eid == shared["recipient"] and not val:
+            val = recipient or "【待补充：受文主体】"
+        if eid == shared["signature"] and not val:
+            val = f"{shared['role']}：{signer or '【待补充：署名】'}\n日期：{date_str}"
+        if eid not in (shared["recipient"], shared["signature"]) and _unfinished(val) and (
+            elem.get("required") or str(val or "").strip()
+        ):
             unfilled.append(elem["label"])
         if val is None or str(val).strip() == "":
             if not elem.get("required"):
@@ -93,13 +123,14 @@ def assemble_document(
                     lines.append(f"- {format_law(key, laws)}")
             lines.append("")
 
-    if recipient:
+    if recipient and not shared["recipient"]:
         lines.append("此致")
         lines.append(recipient)
         lines.append("")
-    if signer:
-        lines.append(f"具状人：{signer}")
-    lines.append(f"日期：{date_str}")
+    if not shared["signature"]:
+        if signer:
+            lines.append(f"{shared['role']}：{signer}")
+        lines.append(f"日期：{date_str}")
     lines.append("")
     lines.append("> 注：本文书由 lws 结构化装配引擎生成，正式提交前请核对全部事实、金额、管辖与现行法条。")
 

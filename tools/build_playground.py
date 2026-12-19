@@ -11,6 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from lws import __version__, list_documents, list_samples, load_laws  # noqa: E402
+from lws.assembler import shared_fields  # noqa: E402
 from lws.laws import known_law_articles  # noqa: E402
 
 
@@ -21,7 +22,7 @@ def build() -> pathlib.Path:
     known_pairs = sorted([list(p) for p in known_law_articles(laws)])
     payload = {
         "version": __version__,
-        "documents": docs,
+        "documents": [dict(d, shared=shared_fields(d)) for d in docs],
         "samples": [
             {
                 "slug": s["_slug"],
@@ -132,9 +133,9 @@ details > summary {{ cursor:pointer; color:var(--brand); font-weight:600; }}
       <div class="card">
         <label>选择要装配的文书类型</label>
         <select id="draftType" onchange="renderDraftForm()"></select>
-        <label>受诉法院 / 仲裁机构 / 收函方</label>
+        <label id="recipientLabel" for="d_recipient">受文主体</label>
         <input id="d_recipient" placeholder="填写受文主体" oninput="updateDraft()">
-        <label>具状人 / 申请人</label>
+        <label id="signerLabel" for="d_signer">署名</label>
         <input id="d_signer" placeholder="填写署名" oninput="updateDraft()">
         <div id="draftFields"></div>
       </div>
@@ -243,13 +244,16 @@ function runCheck() {{
 const drafts = new Map();
 function renderDraftForm() {{
   const doc = DATA.documents.find(d => d.type === document.getElementById("draftType").value) || DATA.documents[0];
-  document.getElementById("draftFields").innerHTML = doc.elements.map(e =>
+  byId("recipientLabel").textContent = doc.elements.find(e => e.id === doc.shared.recipient)?.label || "受文主体";
+  byId("signerLabel").textContent = doc.shared.role + "（日期自动填写）";
+  const fields = doc.elements.filter(e => ![doc.shared.recipient, doc.shared.signature].includes(e.id));
+  document.getElementById("draftFields").innerHTML = fields.map(e =>
     `<label for="df_${{e.id}}">${{e.label}}${{e.required ? "（必填）" : "（可选）"}}</label><input id="df_${{e.id}}" placeholder="${{(e.note || "").slice(0,50)}}" oninput="updateDraft()">`
   ).join("");
   const old = drafts.get(doc.type);
   byId("d_recipient").value = old?.recipient || "";
   byId("d_signer").value = old?.signer || "";
-  doc.elements.forEach(e => byId("df_" + e.id).value = old?.elements[e.id] || "");
+  fields.forEach(e => byId("df_" + e.id).value = old?.elements[e.id] || "");
   updateDraft();
 }}
 
@@ -268,7 +272,13 @@ function updateDraft() {{
     const value = byId(key).value.trim();
     if (!value || value.includes("【待补充") || /^【.*】$/.test(value)) todo.push([key, name]);
   }}
+  const recipient = draft.recipient.trim() || "【待补充：受文主体】";
+  const signature = doc.shared.role + "：" + (draft.signer.trim() || "【待补充：署名】") + "\\n日期：" + draft.date;
   doc.elements.forEach(e => {{
+    if (e.id === doc.shared.recipient || e.id === doc.shared.signature) {{
+      lines.push("## " + e.label, "", e.id === doc.shared.recipient ? recipient : signature, "");
+      return;
+    }}
     const key = "df_" + e.id;
     draft.elements[e.id] = byId(key).value;
     const value = draft.elements[e.id].trim();
@@ -278,8 +288,8 @@ function updateDraft() {{
   }});
   inspect("d_recipient", "受文主体");
   inspect("d_signer", "署名");
-  lines.push("此致", draft.recipient.trim() || "【待补充：受文主体】", "",
-    "具状人：" + (draft.signer.trim() || "【待补充：署名】"), "日期：" + draft.date);
+  if (!doc.shared.recipient) lines.push("此致", recipient, "");
+  if (!doc.shared.signature) lines.push(signature);
   drafts.set(doc.type, draft);
   byId("draftPreview").textContent = lines.join("\\n");
   const box = byId("missing");

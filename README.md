@@ -4,7 +4,7 @@
 
     python -m lws draft --type complaint --vars complaint.json --strict --format docx --out draft.docx
 
-严格模式要求填写受文主体、署名和各必填项。请清除可选项里未替换的模板占位符。检查失败会在写文件前退出，适合批量装配前自检。关键词覆盖率和填项检查都无法判断事实或法律结论是否正确。
+严格模式要求填写受文主体、署名和各必填项。受文主体和署名只填一次，系统按文种放入对应段落。旧版 JSON 如果另填了具体的法院或签名段落，以该段落为准。请清除可选项里未替换的模板占位符。检查失败会在写文件前退出，适合批量装配前自检。关键词覆盖率和填项检查都无法判断事实或法律结论是否正确。
 
 
 [![tests](https://github.com/liujunchao-nju/legal-writing-samples/actions/workflows/tests.yml/badge.svg)](https://github.com/liujunchao-nju/legal-writing-samples/actions/workflows/tests.yml)
@@ -202,7 +202,7 @@ pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-主分支 81 项测试覆盖法条库结构与中文条号解析、文书要素校验、范文来源标注与自检通过率、命令行接口。其中两条是质量闸门：`test_every_sample_passes_its_own_check` 要求每篇范文都能通过其所属类型的要素校验；`validate_all` 要求每处法条引用都能在法条库中找到。
+主分支 83 项测试覆盖法条库结构与中文条号解析、文书要素校验、范文来源标注与自检通过率、命令行接口。其中两条是质量闸门：`test_every_sample_passes_its_own_check` 要求每篇范文都能通过其所属类型的要素校验；`validate_all` 要求每处法条引用都能在法条库中找到。
 
 ## 免责声明
 
