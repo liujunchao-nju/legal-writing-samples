@@ -11,6 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from lws import __version__, list_documents, list_samples, load_laws  # noqa: E402
+from lws.documents import DRAFT_MARKERS  # noqa: E402
 from lws.assembler import shared_fields  # noqa: E402
 from lws.laws import known_law_articles  # noqa: E402
 
@@ -33,6 +34,7 @@ def build() -> pathlib.Path:
             }
             for s in samples
         ],
+        "draftMarkers": DRAFT_MARKERS,
         "knownPairs": known_pairs,
     }
     data_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
@@ -119,10 +121,11 @@ details > summary {{ cursor:pointer; color:var(--brand); font-weight:600; }}
       <div class="card">
         <label>文书类型</label>
         <select id="chkType" onchange="runCheck()"></select>
-        <label>粘贴文书草稿（试试写入旧条号「《民事诉讼法》第一百六十五条」看拦截效果）</label>
+        <label>粘贴文书草稿（未登记的条号须查原文确认）</label>
         <textarea id="chkText" oninput="runCheck()"></textarea>
       </div>
       <div class="card">
+        <div id="preflight" class="review-note" role="status"></div>
         <div id="chkResult"></div>
       </div>
     </div>
@@ -212,7 +215,29 @@ function cnToInt(s) {{
 function runCheck() {{
   const doc = DATA.documents.find(d => d.type === document.getElementById("chkType").value) || DATA.documents[0];
   const text = document.getElementById("chkText").value;
-  const body = norm(text);
+  const marker = new RegExp(DATA.draftMarkers, "g");
+  const matches = [...text.matchAll(marker)];
+  const body = norm(text.replace(marker,""));
+  const terms = [doc.label,...doc.elements.flatMap(e=>[e.label,...e.keywords])];
+  let rest = body;
+  for(const word of terms.sort((a,b)=>b.length-a.length)) rest=rest.split(norm(word)).join("");
+  const bare = text.trim() && !/[a-zA-Z0-9一-鿿]/.test(rest);
+  const dateMissing = doc.elements.some(e=>e.label.includes("日期")) &&
+    /具状人|签名|署名|申请人|答辩人|上诉人/.test(text) &&
+    !/[0-9〇零一二三四五六七八九]{{4}}\\s*(?:年|[-./])\\s*[0-9一二三四五六七八九十]{{1,3}}\\s*(?:月|[-./])\\s*[0-9一二三四五六七八九十]{{1,3}}/.test(text);
+  const panel = byId("preflight");
+  panel.replaceChildren();
+  make("strong",matches.length || bare || dateMissing ? "草稿有待补内容" : "只检查关键词，需人工核对内容",panel);
+  if(dateMissing) make("p","未识别到完整日期，请人工核对落款。",panel);
+  if(bare) make("p","只识别到标题或要素名称，未识别到具体内容。",panel);
+  for(const m of matches) {{
+    const b = make("button","定位 "+m[0].slice(0,24),panel,"btn");
+    b.onclick=()=>{{
+      const field=byId("chkText");
+      field.focus(); field.setSelectionRange(m.index,m.index+m[0].length);
+    }};
+  }}
+  make("p","核对当事人、具体请求、日期和证据能否相互印证。装配页单独填写，切换页面不会把自由文本自动拆成字段。",panel);
   const present = [], missing = [];
   doc.elements.forEach(el => {{
     const hit = (el.keywords || []).find(k => body.includes(norm(k)));
@@ -232,11 +257,12 @@ function runCheck() {{
   }}
   const reqTotal = doc.elements.filter(e => e.required).length;
   const cov = reqTotal ? ((reqTotal - missing.length) / reqTotal * 100).toFixed(1) : "100.0";
-  let html = `<div style="font-size:18px;font-weight:700;margin-bottom:10px;">必备要素齐备率：${{cov}}%（缺少 ${{missing.length}} 项）</div>`;
+  let html = `<div style="font-size:18px;font-weight:700;margin-bottom:10px;">必备要素关键词命中率：${{cov}}%（缺少 ${{missing.length}} 项）</div>`;
+  if (bare || matches.length || dateMissing) html = "<strong>暂不显示百分比。需补充内容后重新检查。</strong>";
   if (unknown.length) {{
-    html += `<div style="background:var(--danger-bg);color:var(--danger);padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:13px;"><strong>未登记/疑似过时法条提醒：</strong>${{[...new Set(unknown)].join("、").replace(/&/g,"&amp;").replace(/</g,"&lt;")}}</div>`;
+    html += `<div style="background:var(--danger-bg);color:var(--danger);padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:13px;"><strong>本地规则库未收录，请核对法条原文：</strong>${{[...new Set(unknown)].join("、").replace(/&/g,"&amp;").replace(/</g,"&lt;")}}</div>`;
   }}
-  html += "<h4>缺失必备要素</h4>" + (missing.length ? missing.map(e => `<div style="margin:6px 0;"><span class="badge b-miss">缺失</span> <strong>${{e.label}}</strong><div class="muted">${{e.note || ""}}</div></div>`).join("") : '<p class="muted">全部必备要素均已命中。</p>');
+  html += "<h4>缺失必备要素</h4>" + (missing.length ? missing.map(e => `<div style="margin:6px 0;"><span class="badge b-miss">缺失</span> <strong>${{e.label}}</strong><div class="muted">${{e.note || ""}}</div></div>`).join("") : '<p class="muted">关键词均出现过，仍需核实内容。</p>');
   html += "<h4>已命中要素</h4>" + present.map(e => `<div style="margin:4px 0;"><span class="badge b-ok">命中</span> ${{e.label}}（关键词：<code>${{e.hit}}</code>）</div>`).join("");
   document.getElementById("chkResult").innerHTML = html;
 }}
@@ -270,7 +296,7 @@ function updateDraft() {{
   const todo = [];
   function inspect(key, name) {{
     const value = byId(key).value.trim();
-    if (!value || value.includes("【待补充") || /^【.*】$/.test(value)) todo.push([key, name]);
+    if (!value || new RegExp(DATA.draftMarkers).test(value) || /^【.*】$/.test(value)) todo.push([key, name]);
   }}
   const recipient = draft.recipient.trim() || "【待补充：受文主体】";
   const signature = doc.shared.role + "：" + (draft.signer.trim() || "【待补充：署名】") + "\\n日期：" + draft.date;

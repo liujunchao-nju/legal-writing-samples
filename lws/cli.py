@@ -118,13 +118,16 @@ def _cmd_check(args) -> int:
         return 2
 
     result = check_document(doc_type, text, args.party)
+    # Built-in teaching samples intentionally mask dates. Their exit status
+    # describes structural coverage, while the report still shows warnings.
+    passed = result["complete"] and (bool(args.sample) or not result["draft_warnings"])
     if args.format == "html":
         out = render_check_html(result, args.party)
     elif args.markdown:
         out = render_check(result, args.party)
     else:
         print(format_check(result))
-        return 0 if result["complete"] else 1
+        return 0 if passed else 1
 
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
@@ -132,7 +135,7 @@ def _cmd_check(args) -> int:
         print(f"已写入 {args.out}")
     else:
         sys.stdout.write(out)
-    return 0 if result["complete"] else 1
+    return 0 if passed else 1
 
 
 def _cmd_laws(args) -> int:
@@ -201,14 +204,14 @@ def _cmd_draft(args) -> int:
             print("错误：--format docx 必须通过 --out 指定输出路径", file=sys.stderr)
             return 2
         res = assemble_to_docx(args.type, variables, args.out, party=args.party)
-        print(f"已生成法院规范排版 Word 文书：{res['out_path']}（要素齐备率 {res['check']['coverage']}%）")
+        print(f"已生成法院规范排版 Word 文书：{res['out_path']}（关键词命中率 {res['check']['coverage']}%）")
         return 0
 
     res = assemble_document(args.type, variables, party=args.party)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(res["markdown"])
-        print(f"已写入 {args.out}（要素齐备率 {res['check']['coverage']}%）")
+        print(f"已写入 {args.out}（关键词命中率 {res['check']['coverage']}%）")
     else:
         sys.stdout.write(res["markdown"])
     return 0

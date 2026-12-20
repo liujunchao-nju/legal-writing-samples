@@ -99,8 +99,9 @@ def render_check(result: dict, party: str | None = None) -> str:
         lines.append(f"- 立场视角：{p}")
     lines.append(f"- 文书类型：`{result['type']}`")
     lines.append(f"- 必备要素：{result['total_required']} 项")
-    lines.append(f"- 齐备率：{result['coverage']}%")
-    lines.append(f"- 结论：{'要素齐备' if result['complete'] else '存在缺失，需补充'}")
+    lines.append(f"- 关键词命中率：{result['coverage']}%")
+    lines.extend("- 待复核 " + warning for warning in result.get("draft_warnings", []))
+    lines.append(f"- 结论：{'关键词已覆盖，需核对实际内容' if result['complete'] else '存在缺失，需补充'}")
     note = result.get("party_note")
     if note:
         lines.append("")
@@ -166,8 +167,9 @@ def format_check(result: dict) -> str:
     """终端可读的校验结论。"""
     lines = [
         f"文书类型：{result['label']}（{result['type']}）",
-        f"必备要素 {result['total_required']} 项，齐备率 {result['coverage']}%",
+        f"必备要素 {result['total_required']} 项，关键词命中率 {result['coverage']}%",
     ]
+    lines.extend(result.get("draft_warnings", []))
     if result["missing_required"]:
         lines.append("")
         lines.append(f"缺失必备要素（{len(result['missing_required'])} 项）：")
@@ -175,7 +177,7 @@ def format_check(result: dict) -> str:
             lines.append(f"  - {element['label']}")
     else:
         lines.append("")
-        lines.append("全部必备要素已出现。")
+        lines.append("全部必备要素的关键词已出现，仍需核对实际内容。")
     if result["missing_optional"]:
         lines.append("")
         lines.append(f"未出现的可选要素（{len(result['missing_optional'])} 项）：")
@@ -324,9 +326,11 @@ def render_check_html(result: dict, party: str | None = None) -> str:
                   f'<strong>{_esc(e["label"])}</strong>'
                   f'<div>命中关键词：{_esc("、".join(e.get("matched", [])))}</div></div>')
 
-    conclusion = "要素齐备" if result["complete"] else "存在缺失，需补充"
+    conclusion = "关键词已覆盖，需核对实际内容" if result["complete"] else "存在缺失，需补充"
+    notices = "".join(f'<p class="card red">{_esc(w)}</p>' for w in result.get("draft_warnings", []))
     body = f"""
 <div class="wrap">
+  {notices}
   <h1>{_esc(result['label'])} · 要素校验报告</h1>
   <div class="meta">文书类型：<code>{_esc(result['type'])}</code>
   ｜ 必备要素 {result['total_required']} 项
@@ -335,7 +339,7 @@ def render_check_html(result: dict, party: str | None = None) -> str:
   <div class="metric">
     <div class="num">{cov}%</div>
     <div style="flex:1">
-      <div>必备要素齐备率</div>
+      <div>必备要素关键词命中率</div>
       <div class="bar"><i style="width:{cov}%"></i></div>
     </div>
   </div>

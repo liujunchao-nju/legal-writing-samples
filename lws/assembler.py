@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import re
+
 import datetime
 import pathlib
 from typing import Any
@@ -13,6 +15,8 @@ from typing import Any
 from .docio import write_court_docx
 from .documents import check_document, load_document
 from .laws import format_law, load_laws
+
+from .documents import DRAFT_MARKERS
 
 __all__ = ["draft_schema", "assemble_document", "assemble_to_docx"]
 
@@ -57,7 +61,7 @@ def _unfinished(value: object) -> bool:
     if isinstance(value, list):
         return not value or any(_unfinished(entry) for entry in value)
     text = "" if value is None else str(value).strip()
-    return not text or "【待补充" in text or (text.startswith("【") and text.endswith("】"))
+    return not text or bool(re.search(DRAFT_MARKERS, text)) or (text.startswith("【") and text.endswith("】"))
 
 
 def assemble_document(

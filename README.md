@@ -1,5 +1,7 @@
 # legal-writing-samples
 
+**检查一份空心草稿**　把“原告 被告 诉讼请求 事实与理由 证据 此致 具状人 【待补充：诉讼请求】”粘贴到校验页。页面提示定位空项，暂停显示百分比。对自带文件运行 check --file 时，占位符、纯标题或未识别到完整落款日期会触发复核提醒并返回 1。内置教学范文有意遮盖日期，check --sample 保留提醒，退出码只按结构覆盖计算。日期识别是全文启发式匹配，不能证明落款有效。API 的 complete 保留关键词覆盖语义，结合 draft_warnings 和 needs_review 看待复核项。未登记条号需自行查证效力。
+
 **标题齐了，事实可能还没填。** [试用文书装配台](https://liujunchao-nju.github.io/legal-writing-samples/)，点击缺项回到输入框。切换文种时草稿互相独立。用虚构内容试填民事起诉状，下载 complaint.json，在主分支源码目录执行下方命令。
 
     python -m lws draft --type complaint --vars complaint.json --strict --format docx --out draft.docx
@@ -202,7 +204,7 @@ pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-主分支 83 项测试覆盖法条库结构与中文条号解析、文书要素校验、范文来源标注与自检通过率、命令行接口。其中两条是质量闸门：`test_every_sample_passes_its_own_check` 要求每篇范文都能通过其所属类型的要素校验；`validate_all` 要求每处法条引用都能在法条库中找到。
+主分支 91 项测试覆盖法条库结构与中文条号解析、文书要素校验、范文来源标注与自检通过率、命令行接口。其中两条是质量闸门：`test_every_sample_passes_its_own_check` 要求每篇范文都能通过其所属类型的要素校验；`validate_all` 要求每处法条引用都能在法条库中找到。
 
 ## 免责声明
 

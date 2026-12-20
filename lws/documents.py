@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 
 import yaml
 
@@ -118,13 +119,38 @@ def _normalize(text: str) -> str:
     return "".join(text.split())
 
 
+# Shared by the CLI, the assembler and the browser. Do not guess whether
+# a person's name or a court is genuine from its spelling.
+DRAFT_MARKERS = r"【待(?:补充|填写|核实)[^】\n]*】|【[^】\n]*（(?:必填|可选)）[^】\n]*】|尚未详述|日期未填|待填写|待补充|待完善|_{3,}"
+
+
+def draft_warnings(doc, text):
+    warnings = []
+    if re.search(DRAFT_MARKERS, text):
+        warnings.append("检测到占位符或未完成提示，请补全后复核。")
+    terms = {doc["label"]}
+    for element in doc["elements"]:
+        terms.update([element["label"], *element["keywords"]])
+    rest = _normalize(re.sub(DRAFT_MARKERS, "", text))
+    for term in sorted(terms, key=lambda t: (-len(t), t)):
+        rest = rest.replace(_normalize(term), "")
+    if text.strip() and not re.search(r"[a-zA-Z0-9一-鿿]", rest):
+        warnings.append("只识别到标题或要素名称，未识别到具体内容。")
+    if any("日期" in e["label"] for e in doc["elements"]) and re.search(
+        r"具状人|签名|署名|申请人|答辩人|上诉人", text
+    ) and not re.search(r"(?:[0-9〇零一二三四五六七八九]{4})\s*(?:年|[-./])\s*[0-9一二三四五六七八九十]{1,3}\s*(?:月|[-./])\s*[0-9一二三四五六七八九十]{1,3}", text):
+        warnings.append("未识别到完整日期，请人工核对落款。")
+    return warnings
+
+
 def check_document(doc_type: str, text: str, party: str | None = None) -> dict:
     """对照要素模型校验一份文书，返回齐备与缺失情况。
 
     party 为可选立场（如 原告 / 被告），用于在结果中附带该立场的提示。
     """
     doc = load_document(doc_type)
-    body = _normalize(text)
+    warnings = draft_warnings(doc, text)
+    body = _normalize(re.sub(DRAFT_MARKERS, "", text))
 
     present: list[dict] = []
     missing_required: list[dict] = []
@@ -159,6 +185,8 @@ def check_document(doc_type: str, text: str, party: str | None = None) -> dict:
         "missing_optional": missing_optional,
         "coverage": coverage,
         "complete": not missing_required,
+        "draft_warnings": warnings,
+        "needs_review": bool(missing_required or warnings or unverified_laws),
         "cited_laws": cited,
         "unknown_laws": unverified_laws,
     }
