@@ -36,7 +36,7 @@
 pip install legal-writing-samples
 ```
 
-从源码开发安装：`pip install -e .`。只依赖 `PyYAML`，Python 3.9 及以上（CI 覆盖 3.10–3.13）。
+从源码开发安装：`pip install -e .`（零运行时第三方依赖；开发期编辑 YAML 可选 `pip install -e ".[yaml]"`）。Python 3.9 及以上（CI 覆盖 3.10–3.13）。
 
 ## 用法
 
@@ -204,7 +204,7 @@ pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-主分支 91 项测试覆盖法条库结构与中文条号解析、文书要素校验、范文来源标注与自检通过率、命令行接口。其中两条是质量闸门：`test_every_sample_passes_its_own_check` 要求每篇范文都能通过其所属类型的要素校验；`validate_all` 要求每处法条引用都能在法条库中找到。
+主分支 95 项测试覆盖法条库结构（含 106 条统一法条库）与中文条号解析、文书要素校验、范文来源标注与自检通过率、法院排版级 DOCX（样式表/页码域/表格/粗体）、金额加总核验与命令行接口。其中两条是质量闸门：`test_every_sample_passes_its_own_check` 要求每篇范文都能通过其所属类型的要素校验；`validate_all` 要求每处法条引用都能在法条库中找到。
 
 ## 免责声明
 
