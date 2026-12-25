@@ -6,15 +6,23 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 
-import yaml
+try:
+    import yaml
 
-from .laws import DOCUMENTS_DIR, cited_law_articles, load_laws, unknown_law_articles, verify_references
+    _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+except ImportError:  # pragma: no cover - 零依赖运行时
+    yaml = None
+    _YAML_LOADER = None
 
-_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+from .laws import BUNDLE_FILE, DOCUMENTS_DIR, cited_law_articles, load_laws, unknown_law_articles, verify_references
+
 _DOC_CACHE: dict[tuple[str, int], dict] = {}
+_DOCS_LIST_CACHE: list[dict] | None = None
+_DOCS_MAP_CACHE: dict[str, dict] | None = None
 
 REQUIRED_TOP = ("type", "label")
 REQUIRED_ELEMENT = ("id", "label")
@@ -82,21 +90,39 @@ def _validate(doc: dict, path: pathlib.Path, law_index: dict) -> None:
         raise DocumentError(f"{path.name} 引用了未核验的法条: {', '.join(sorted(set(unknown)))}")
 
 
+def clear_cache() -> None:
+    global _DOCS_LIST_CACHE, _DOCS_MAP_CACHE
+    _DOCS_LIST_CACHE = None
+    _DOCS_MAP_CACHE = None
+    _DOC_CACHE.clear()
+
+
 def list_documents() -> list[dict]:
-    """列出全部文书类型，按 type 排序。"""
+    """列出全部文书类型，按 type 排序（进程内常驻缓存）。"""
+    global _DOCS_LIST_CACHE, _DOCS_MAP_CACHE
+    if _DOCS_LIST_CACHE is not None:
+        return _DOCS_LIST_CACHE
     docs: list[dict] = []
-    for path in sorted(DOCUMENTS_DIR.glob("*.yaml")):
-        doc = _read(path)
-        doc["_file"] = path.name
-        docs.append(doc)
-    return sorted(docs, key=lambda d: d.get("type", ""))
+    if BUNDLE_FILE.is_file():
+        bundle = json.loads(BUNDLE_FILE.read_text(encoding="utf-8"))
+        docs = list((bundle.get("documents") or {}).values())
+    else:
+        for path in sorted(DOCUMENTS_DIR.glob("*.yaml")):
+            doc = _read(path)
+            doc["_file"] = path.name
+            docs.append(doc)
+    docs.sort(key=lambda d: d.get("type", ""))
+    _DOCS_LIST_CACHE = docs
+    _DOCS_MAP_CACHE = {d["type"]: d for d in docs if "type" in d}
+    return docs
 
 
 def load_document(doc_type: str) -> dict:
     """按 type 加载一类文书。"""
-    for doc in list_documents():
-        if doc.get("type") == doc_type:
-            return doc
+    if _DOCS_MAP_CACHE is None:
+        list_documents()
+    if _DOCS_MAP_CACHE and doc_type in _DOCS_MAP_CACHE:
+        return _DOCS_MAP_CACHE[doc_type]
     available = ", ".join(d.get("type", "?") for d in list_documents())
     raise KeyError(f"未知的文书类型: {doc_type}；可用: {available}")
 

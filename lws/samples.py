@@ -7,12 +7,18 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
 
-import yaml
+try:
+    import yaml
+except ImportError:  # pragma: no cover - 零依赖运行时
+    yaml = None
 
-from .laws import SAMPLES_DIR, unknown_articles
+from .laws import BUNDLE_FILE, SAMPLES_DIR, unknown_articles
 from .documents import list_documents
+
+_SAMPLES_CACHE: list[dict] | None = None
 
 REQUIRED_META = ("type", "title", "reference")
 REQUIRED_REFERENCE = ("case_name", "source")
@@ -35,8 +41,21 @@ def _split_front_matter(path: pathlib.Path) -> tuple[dict, str]:
     return meta, parts[2].strip()
 
 
+def clear_cache() -> None:
+    global _SAMPLES_CACHE
+    _SAMPLES_CACHE = None
+
+
 def list_samples() -> list[dict]:
-    """列出全部范文，按文件名排序（文件名前缀即展示序号）。"""
+    """列出全部范文，按文件名排序（进程内常驻缓存，零重复读盘）。"""
+    global _SAMPLES_CACHE
+    if _SAMPLES_CACHE is not None:
+        return _SAMPLES_CACHE
+    if BUNDLE_FILE.is_file():
+        bundle = json.loads(BUNDLE_FILE.read_text(encoding="utf-8"))
+        if isinstance(bundle.get("samples"), list) and bundle["samples"]:
+            _SAMPLES_CACHE = bundle["samples"]
+            return _SAMPLES_CACHE
     samples: list[dict] = []
     for path in sorted(SAMPLES_DIR.glob("*.md")):
         meta, body = _split_front_matter(path)
@@ -44,6 +63,7 @@ def list_samples() -> list[dict]:
         meta["_slug"] = path.stem
         meta["_body"] = body
         samples.append(meta)
+    _SAMPLES_CACHE = samples
     return samples
 
 

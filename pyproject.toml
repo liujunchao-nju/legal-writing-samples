@@ -9,7 +9,7 @@ description = "中文法律文书范文库：十五类文书要素模型、写�
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "刘俊超", email = "251820244@smail.nju.edu.cn" }]
+authors = [{ name = "刘俊超", email = "junchao.liu@smail.nju.edu.cn" }]
 keywords = ["法律文书", "legal writing", "范文", "起诉状", "答辩状", "上诉状", "辩护词", "反诉状", "财产保全", "管辖权异议", "强制执行", "律师函", "法律意见书", "支付令", "中国法"]
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -17,10 +17,11 @@ classifiers = [
     "Topic :: Text Processing :: Markup",
     "Intended Audience :: Legal Industry",
 ]
-dependencies = ["PyYAML>=6.0"]
+dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+yaml = ["PyYAML>=6.0"]
+dev = ["pytest>=7.0", "PyYAML>=6.0"]
 
 [project.urls]
 Homepage = "https://github.com/liujunchao-nju/legal-writing-samples"
@@ -33,7 +34,7 @@ lws = "lws.cli:main"
 packages = ["lws"]
 
 [tool.setuptools.package-data]
-lws = ["data/*.yaml", "data/**/*.yaml", "data/**/*.md"]
+lws = ["data/*.yaml", "data/*.json", "data/**/*.yaml", "data/**/*.md"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
