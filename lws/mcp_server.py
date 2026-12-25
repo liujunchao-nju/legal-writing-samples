@@ -176,7 +176,7 @@ def handle_request(req: dict[str, Any] | list[dict[str, Any]]) -> dict[str, Any]
             "result": {
                 "protocolVersion": ver,
                 "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
-                "serverInfo": {"name": "legal-writing-samples", "version": "0.3.0"},
+                "serverInfo": {"name": "legal-writing-samples", "version": "0.4.0"},
             },
         }
     if method == "ping":

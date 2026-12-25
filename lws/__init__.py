@@ -37,7 +37,7 @@ from .laws import (
 from .report import format_check, render_check, render_outline, render_sample
 from .samples import list_by_type, list_samples, load_sample
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "DocxError",
